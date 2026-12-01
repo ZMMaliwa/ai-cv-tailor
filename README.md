@@ -7,7 +7,7 @@ Paste a job advert, upload your CV, and get:
 - **AI suggestions** from an LLM (Claude or OpenAI): a summary written for this job, reworded bullet points with the reason for each change, ways to close each skill gap, and likely interview questions
 - **History** of past analyses saved in PostgreSQL
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** https://ai-cv-tailor-three.vercel.app
 
 ![screenshot](docs/screenshot.png)
 
