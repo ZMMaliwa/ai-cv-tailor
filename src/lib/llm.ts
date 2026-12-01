@@ -1,0 +1,108 @@
+import { z } from "zod";
+import type { MatchResult } from "./matcher";
+
+/** The shape we ask the model to return. Validated with zod before use. */
+export const TailoringSchema = z.object({
+  summary: z.string().describe("A 2-3 sentence professional summary tailored to this job"),
+  tailoredBullets: z
+    .array(z.object({ original: z.string(), improved: z.string(), why: z.string() }))
+    .max(8),
+  gaps: z.array(z.object({ skill: z.string(), suggestion: z.string() })).max(8),
+  interviewQuestions: z.array(z.string()).max(5),
+});
+export type Tailoring = z.infer<typeof TailoringSchema>;
+
+const SYSTEM_PROMPT = `You are an experienced technical recruiter and CV coach in the South African tech market.
+You help a developer tailor their CV to one specific job advert.
+Rules:
+- Never invent experience, employers, numbers or skills that are not in the CV. If a bullet would be stronger with a metric, say so in "why" and use a placeholder like [X%] instead of making one up.
+- Rewrite bullets to lead with a strong verb, mention the technologies the job asks for (only if the CV shows them) and keep each under 30 words.
+- For gaps, suggest a concrete, honest way to close each one (a small project, a course, or wording that surfaces related experience already in the CV).
+- Reply with JSON only, no markdown fences, matching exactly:
+{"summary": string, "tailoredBullets": [{"original": string, "improved": string, "why": string}], "gaps": [{"skill": string, "suggestion": string}], "interviewQuestions": [string]}`;
+
+function userPrompt(cv: string, job: string, match: MatchResult) {
+  return `JOB ADVERT:
+"""${job.slice(0, 12000)}"""
+
+CV:
+"""${cv.slice(0, 16000)}"""
+
+KEYWORD ANALYSIS (from our own matcher):
+- Score: ${match.score}/100
+- Matched: ${match.matched.map((m) => m.skill).join(", ") || "none"}
+- Missing required: ${match.missing.filter((m) => m.importance === "required").map((m) => m.skill).join(", ") || "none"}
+- Missing nice-to-have: ${match.missing.filter((m) => m.importance === "nice-to-have").map((m) => m.skill).join(", ") || "none"}
+
+Pick the 4-6 CV bullets most relevant to this job and improve them, list the gaps, and give up to 5 likely interview questions.`;
+}
+
+/** Pull the first JSON object out of a model reply, in case it adds text around it. */
+export function parseModelJson(text: string): Tailoring {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("Model did not return JSON");
+  return TailoringSchema.parse(JSON.parse(text.slice(start, end + 1)));
+}
+
+async function callAnthropic(system: string, user: string): Promise<string> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": process.env.ANTHROPIC_API_KEY!,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+      max_tokens: 2000,
+      system,
+      messages: [{ role: "user", content: user }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Anthropic API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.content?.map((c: { text?: string }) => c.text ?? "").join("") ?? "";
+}
+
+async function callOpenAI(system: string, user: string): Promise<string> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`OpenAI API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+export function aiProvider(): "anthropic" | "openai" | null {
+  if (process.env.ANTHROPIC_API_KEY) return "anthropic";
+  if (process.env.OPENAI_API_KEY) return "openai";
+  return null;
+}
+
+export async function tailorWithAI(cv: string, job: string, match: MatchResult): Promise<Tailoring> {
+  const provider = aiProvider();
+  if (!provider) throw new Error("No AI key configured. Set ANTHROPIC_API_KEY or OPENAI_API_KEY.");
+  const call = provider === "anthropic" ? callAnthropic : callOpenAI;
+  const prompt = userPrompt(cv, job, match);
+
+  // One retry if the model returns invalid JSON.
+  try {
+    return parseModelJson(await call(SYSTEM_PROMPT, prompt));
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("API error")) throw err;
+    return parseModelJson(await call(SYSTEM_PROMPT, prompt + "\n\nReturn ONLY valid JSON."));
+  }
+}
