@@ -69,7 +69,7 @@ export default function Home() {
   return (
     <main>
       <header>
-        <h1>AI CV Tailor &amp; Job Matcher</h1>
+        <h1>CV Tailor &amp; Job Matcher</h1>
         <p className="muted">
           Paste a job advert, add your CV, and see how well they match, what&apos;s missing, and how to reword your
           bullets for this role.
