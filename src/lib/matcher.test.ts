@@ -80,7 +80,14 @@ describe("parseModelJson", () => {
   };
 
   it("parses JSON wrapped in extra text", () => {
-    expect(parseModelJson("Here you go:\n```json\n" + JSON.stringify(valid) + "\n```")).toEqual(valid);
+    expect(parseModelJson("Here you go:\n```json\n" + JSON.stringify(valid) + "\n```")).toEqual({
+      ...valid,
+      otherRequirements: [],
+    });
+  });
+
+  it("defaults otherRequirements to an empty list for older replies", () => {
+    expect(parseModelJson(JSON.stringify(valid)).otherRequirements).toEqual([]);
   });
 
   it("rejects JSON with the wrong shape", () => {

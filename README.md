@@ -4,7 +4,8 @@ Paste a job advert, upload your CV, and get:
 
 - **A match score (0–100)** from a keyword matcher I wrote, where required skills count double compared to "nice to have" ones
 - **Matched and missing skills**, with required and nice-to-have skills separated
-- **AI suggestions** from an LLM (Claude or OpenAI): a summary written for this job, reworded bullet points with the reason for each change, ways to close each skill gap, and likely interview questions
+- **AI suggestions** from an LLM: a summary written for this job, reworded bullet points with the reason for each change, ways to close each skill gap, and likely interview questions
+- **Catches any requirement:** the AI also lists requirements outside the built-in skills list (tools, certifications, licences, years of experience) and checks each one against the CV
 - **History** of past analyses saved in PostgreSQL
 
 **Live demo:** https://ai-cv-tailor-three.vercel.app
@@ -17,7 +18,7 @@ Paste a job advert, upload your CV, and get:
 |---|---|
 | Frontend | Next.js 16 (App Router), React 19, TypeScript |
 | Backend | Next.js API routes (Node.js), zod validation |
-| AI | Anthropic Claude or OpenAI API, structured JSON output validated with zod |
+| AI | Vercel AI Gateway (keyless OIDC auth on Vercel, model fallback), or Anthropic / OpenAI keys; JSON output validated with zod |
 | Files | `pdf-parse` (PDF), `mammoth` (DOCX) |
 | Database | PostgreSQL (`pg`), JSONB results column |
 | Testing / CI | Vitest unit tests, GitHub Actions (type-check, test, build) |
@@ -48,7 +49,7 @@ Design decisions worth knowing:
 git clone https://github.com/ZMMaliwa/ai-cv-tailor.git
 cd ai-cv-tailor
 npm install
-cp .env.example .env.local     # add ANTHROPIC_API_KEY or OPENAI_API_KEY
+cp .env.example .env.local     # add AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY
 npm run dev                    # http://localhost:3000
 ```
 
@@ -71,7 +72,7 @@ npm run lint    # TypeScript type-check
 
 1. Push the repo to GitHub.
 2. On [vercel.com](https://vercel.com), click **Add New → Project** and import the repo.
-3. Under **Environment Variables**, add `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY`) and `DATABASE_URL`.
+3. AI works through **Vercel AI Gateway** with no key, because the app signs in with the project's OIDC token. Turn on AI Gateway credit for your team (Vercel → AI Gateway). Optionally, add `DATABASE_URL`.
 4. Click **Deploy**, then paste the live link at the top of this README.
 
 ## Ideas for what's next

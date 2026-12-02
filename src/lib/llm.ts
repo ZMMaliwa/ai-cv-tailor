@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getVercelOidcToken } from "@vercel/oidc";
 import type { MatchResult } from "./matcher";
 
 /** The shape we ask the model to return. Validated with zod before use. */
@@ -9,6 +10,11 @@ export const TailoringSchema = z.object({
     .max(8),
   gaps: z.array(z.object({ skill: z.string(), suggestion: z.string() })).max(8),
   interviewQuestions: z.array(z.string()).max(5),
+  // Requirements our keyword dictionary doesn't know about, found by the model.
+  otherRequirements: z
+    .array(z.object({ requirement: z.string(), inCv: z.boolean() }))
+    .max(15)
+    .default([]),
 });
 export type Tailoring = z.infer<typeof TailoringSchema>;
 
@@ -18,8 +24,9 @@ Rules:
 - Never invent experience, employers, numbers or skills that are not in the CV. If a bullet would be stronger with a metric, say so in "why" and use a placeholder like [X%] instead of making one up.
 - Rewrite bullets to lead with a strong verb, mention the technologies the job asks for (only if the CV shows them) and keep each under 30 words.
 - For gaps, suggest a concrete, honest way to close each one (a small project, a course, or wording that surfaces related experience already in the CV).
+- In "otherRequirements", list every requirement in the job advert (tools, platforms, certifications, languages, licences, years of experience, domain knowledge) that is NOT already in the keyword analysis below, and say whether the CV shows it.
 - Reply with JSON only, no markdown fences, matching exactly:
-{"summary": string, "tailoredBullets": [{"original": string, "improved": string, "why": string}], "gaps": [{"skill": string, "suggestion": string}], "interviewQuestions": [string]}`;
+{"summary": string, "tailoredBullets": [{"original": string, "improved": string, "why": string}], "gaps": [{"skill": string, "suggestion": string}], "interviewQuestions": [string], "otherRequirements": [{"requirement": string, "inCv": boolean}]}`;
 
 function userPrompt(cv: string, job: string, match: MatchResult) {
   return `JOB ADVERT:
@@ -86,23 +93,77 @@ async function callOpenAI(system: string, user: string): Promise<string> {
   return data.choices?.[0]?.message?.content ?? "";
 }
 
-export function aiProvider(): "anthropic" | "openai" | null {
+/**
+ * Vercel AI Gateway: one OpenAI-compatible endpoint for many models.
+ * On Vercel it authenticates with the project's OIDC token, so no API key is
+ * stored anywhere. Elsewhere, set AI_GATEWAY_API_KEY.
+ * Models are tried in order, so if one isn't available on the current plan
+ * (the free credit covers a limited set) the next one is used.
+ */
+const GATEWAY_MODELS = [
+  process.env.AI_GATEWAY_MODEL,
+  "google/gemini-2.5-flash-lite",
+  "anthropic/claude-haiku-4.5",
+  "openai/gpt-5-nano",
+].filter(Boolean) as string[];
+
+async function gatewayToken(): Promise<string | null> {
+  if (process.env.AI_GATEWAY_API_KEY) return process.env.AI_GATEWAY_API_KEY;
+  if (!process.env.VERCEL) return null;
+  try {
+    return await getVercelOidcToken();
+  } catch {
+    return null;
+  }
+}
+
+async function callGateway(system: string, user: string): Promise<string> {
+  const token = await gatewayToken();
+  if (!token) throw new Error("AI Gateway not available");
+  let lastError = "";
+  for (const model of GATEWAY_MODELS) {
+    const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data.choices?.[0]?.message?.content ?? "";
+    }
+    lastError = `AI Gateway error ${res.status} (${model}): ${(await res.text()).slice(0, 300)}`;
+    // 401/402 mean the account itself can't use the gateway: no point trying other models.
+    if (res.status === 401 || res.status === 402) break;
+  }
+  throw new Error(lastError);
+}
+
+type Provider = "anthropic" | "openai" | "gateway";
+
+export function aiProvider(): Provider | null {
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   if (process.env.OPENAI_API_KEY) return "openai";
+  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL) return "gateway";
   return null;
 }
 
 export async function tailorWithAI(cv: string, job: string, match: MatchResult): Promise<Tailoring> {
   const provider = aiProvider();
-  if (!provider) throw new Error("No AI key configured. Set ANTHROPIC_API_KEY or OPENAI_API_KEY.");
-  const call = provider === "anthropic" ? callAnthropic : callOpenAI;
+  if (!provider) throw new Error("No AI configured. Deploy on Vercel (AI Gateway) or set an API key.");
+  const call = { anthropic: callAnthropic, openai: callOpenAI, gateway: callGateway }[provider];
   const prompt = userPrompt(cv, job, match);
 
   // One retry if the model returns invalid JSON.
   try {
     return parseModelJson(await call(SYSTEM_PROMPT, prompt));
   } catch (err) {
-    if (err instanceof Error && err.message.includes("API error")) throw err;
+    if (err instanceof Error && /API error|Gateway/.test(err.message)) throw err;
     return parseModelJson(await call(SYSTEM_PROMPT, prompt + "\n\nReturn ONLY valid JSON."));
   }
 }
