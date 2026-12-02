@@ -1,4 +1,4 @@
-# AI CV Tailor & Job Matcher
+# CV Tailor & Job Matcher
 
 Paste a job advert, upload your CV, and get the following. It's **free to run**: the analysis needs no paid AI.
 
