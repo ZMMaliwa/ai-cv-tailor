@@ -140,6 +140,21 @@ export default function Home() {
 
           {result.ai && (
             <>
+              {result.ai.otherRequirements.length > 0 && (
+                <div className="card">
+                  <h3>Other requirements found by AI</h3>
+                  <p className="muted small">Requirements outside the built-in skills list, checked against your CV.</p>
+                  <div className="chips">
+                    {result.ai.otherRequirements.map((r) => (
+                      <span key={r.requirement} className={`chip ${r.inCv ? "good" : "bad"}`}>
+                        {r.inCv ? "✓ " : "✗ "}
+                        {r.requirement}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="card">
                 <h3>Tailored summary</h3>
                 <p>{result.ai.summary}</p>
