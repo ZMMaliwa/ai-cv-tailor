@@ -1,11 +1,11 @@
 # AI CV Tailor & Job Matcher
 
-Paste a job advert, upload your CV, and get:
+Paste a job advert, upload your CV, and get the following. It's **free to run**: the analysis needs no paid AI.
 
 - **A match score (0–100)** from a keyword matcher I wrote, where required skills count double compared to "nice to have" ones
 - **Matched and missing skills**, with required and nice-to-have skills separated
-- **AI suggestions** from an LLM: a summary written for this job, reworded bullet points with the reason for each change, ways to close each skill gap, and likely interview questions
-- **Catches any requirement:** the AI also lists requirements outside the built-in skills list (tools, certifications, licences, years of experience) and checks each one against the CV
+- **Optional AI suggestions** (only if you add an LLM key): a summary written for this job, reworded bullet points with the reason for each change, ways to close each skill gap, and likely interview questions
+- **Catches other requirements, for free:** a rule-based detector finds requirements outside the skills list, such as named tools and products (SAP, Salesforce, Microsoft Dynamics 365), degrees, certifications, licences, languages and years of experience, and checks each one against the CV
 - **History** of past analyses saved in PostgreSQL
 
 **Live demo:** https://ai-cv-tailor-three.vercel.app
@@ -37,7 +37,7 @@ Browser form ──► POST /api/analyze
 
 Design decisions worth knowing:
 
-- **The score doesn't depend on AI.** It comes from a skill dictionary with alias matching (`nodejs` → Node.js, `postgres` → PostgreSQL). The matching only counts whole words, so "Java" doesn't match "JavaScript" and "Go" doesn't match "good". That keeps it fast, free and the same every time, and the app still works if the AI call fails.
+- **No AI needed for the core features.** It comes from a skill dictionary with alias matching (`nodejs` → Node.js, `postgres` → PostgreSQL). The matching only counts whole words, so "Java" doesn't match "JavaScript" and "Go" doesn't match "good". That keeps it fast, free and the same every time, and the app still works if the AI call fails.
 - **The AI is given the keyword analysis** along with the CV and job advert, so its suggestions focus on the actual gaps.
 - **No made-up experience.** The prompt tells the model never to add employers, numbers or skills that aren't in the CV. Where a bullet needs a number, it writes a placeholder like `[X%]` for the user to fill in.
 - **Model output is checked before use.** The reply must match a zod schema, and the app retries once if the JSON is invalid.
@@ -72,7 +72,7 @@ npm run lint    # TypeScript type-check
 
 1. Push the repo to GitHub.
 2. On [vercel.com](https://vercel.com), click **Add New → Project** and import the repo.
-3. AI works through **Vercel AI Gateway** with no key, because the app signs in with the project's OIDC token. Turn on AI Gateway credit for your team (Vercel → AI Gateway). Optionally, add `DATABASE_URL`.
+3. Nothing else is needed: the free analysis works out of the box. Optionally, add `DATABASE_URL` for history. To turn on AI suggestions, set `AI_GATEWAY_ENABLED=true` (Vercel AI Gateway, keyless on Vercel) or add an Anthropic/OpenAI key.
 4. Click **Deploy**, then paste the live link at the top of this README.
 
 ## Ideas for what's next

@@ -16,6 +16,15 @@ afterEach(() => {
 });
 
 describe("AI Gateway", () => {
+  it("is not used on Vercel unless enabled, so nothing is ever billed by accident", () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("AI_GATEWAY_API_KEY", "");
+    vi.stubEnv("AI_GATEWAY_ENABLED", "");
+    vi.stubEnv("VERCEL", "1");
+    expect(aiProvider()).toBeNull();
+  });
+
   it("is used when only an AI_GATEWAY_API_KEY is set", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("OPENAI_API_KEY", "");

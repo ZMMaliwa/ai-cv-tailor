@@ -41,7 +41,7 @@ export async function POST(req: Request) {
         aiError = "The AI step failed, so only the keyword match is shown. Try again in a moment.";
       }
     } else {
-      aiError = "AI suggestions are off: no AI provider is configured.";
+      aiError = null; // free mode: keyword match + rule-based requirement check only
     }
 
     const result = { jobTitle: input.jobTitle, match, ai, aiError };

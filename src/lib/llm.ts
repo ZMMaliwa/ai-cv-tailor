@@ -12,7 +12,7 @@ export const TailoringSchema = z.object({
   interviewQuestions: z.array(z.string()).max(5),
   // Requirements our keyword dictionary doesn't know about, found by the model.
   otherRequirements: z
-    .array(z.object({ requirement: z.string(), inCv: z.boolean() }))
+    .array(z.object({ requirement: z.string(), inCv: z.boolean().nullable() }))
     .max(15)
     .default([]),
 });
@@ -149,7 +149,9 @@ type Provider = "anthropic" | "openai" | "gateway";
 export function aiProvider(): Provider | null {
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   if (process.env.OPENAI_API_KEY) return "openai";
-  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL) return "gateway";
+  // AI Gateway costs money beyond its free credit (which needs card verification),
+  // so it's opt-in: set AI_GATEWAY_API_KEY, or AI_GATEWAY_ENABLED=true on Vercel.
+  if (process.env.AI_GATEWAY_API_KEY || process.env.AI_GATEWAY_ENABLED === "true") return "gateway";
   return null;
 }
 

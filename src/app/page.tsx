@@ -136,25 +136,36 @@ export default function Home() {
             </div>
           </div>
 
+          {(() => {
+            const other = result.ai?.otherRequirements?.length ? result.ai.otherRequirements : result.match.other;
+            if (!other.length) return null;
+            return (
+              <div className="card">
+                <h3>Other requirements in the advert</h3>
+                <p className="muted small">
+                  Tools, qualifications and conditions outside the built-in skills list, checked against your CV.
+                </p>
+                <div className="chips">
+                  {other.map((r) => (
+                    <span
+                      key={r.requirement}
+                      className={`chip ${r.inCv === true ? "good" : r.inCv === false ? "bad" : "ok"}`}
+                      title={r.inCv === null ? "Check this one yourself" : r.inCv ? "Found in your CV" : "Not found in your CV"}
+                    >
+                      {r.inCv === true ? "✓ " : r.inCv === false ? "✗ " : "? "}
+                      {r.requirement}
+                    </span>
+                  ))}
+                </div>
+                <p className="muted small">✓ in your CV · ✗ not found · ? check yourself</p>
+              </div>
+            );
+          })()}
+
           {result.aiError && <p className="notice">{result.aiError}</p>}
 
           {result.ai && (
             <>
-              {result.ai.otherRequirements.length > 0 && (
-                <div className="card">
-                  <h3>Other requirements found by AI</h3>
-                  <p className="muted small">Requirements outside the built-in skills list, checked against your CV.</p>
-                  <div className="chips">
-                    {result.ai.otherRequirements.map((r) => (
-                      <span key={r.requirement} className={`chip ${r.inCv ? "good" : "bad"}`}>
-                        {r.inCv ? "✓ " : "✗ "}
-                        {r.requirement}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div className="card">
                 <h3>Tailored summary</h3>
                 <p>{result.ai.summary}</p>
@@ -231,7 +242,7 @@ export default function Home() {
       )}
 
       <footer className="muted small">
-        Built by Zukisa Maliwa with Next.js, TypeScript, PostgreSQL and an LLM API. Your CV is not stored, only the
+        Built by Zukisa Maliwa with Next.js, TypeScript and PostgreSQL. Your CV is not stored, only the
         job title and results.
       </footer>
     </main>
