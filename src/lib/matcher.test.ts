@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractSkills, extractJobSkills, matchCvToJob } from "./matcher";
+import { extractSkills, extractJobSkills, extractOtherRequirements, matchCvToJob } from "./matcher";
 import { parseModelJson } from "./llm";
 
 describe("extractSkills", () => {
@@ -92,5 +92,48 @@ describe("parseModelJson", () => {
 
   it("rejects JSON with the wrong shape", () => {
     expect(() => parseModelJson('{"summary": 1}')).toThrow();
+  });
+});
+
+
+describe("extractOtherRequirements", () => {
+  const job = `Intermediate Developer - Cape Town
+About the role
+We are looking for a developer to join our Finance team.
+Requirements:
+- BSc in Computer Science or related degree
+- 3+ years of software development experience
+- React, TypeScript and Node.js
+- Experience with SAP or Microsoft Dynamics 365 integrations
+- Salesforce and Jira experience
+- AWS Certified Developer certification
+- Valid driver's licence and own transport
+Nice to have:
+- Afrikaans`;
+  const cv = "BSc Mathematics. React, Node.js, PostgreSQL. Used Jira daily. Driver's licence.";
+  const result = Object.fromEntries(extractOtherRequirements(job, cv).map((r) => [r.requirement, r.inCv]));
+
+  it("finds named tools and products the skills list doesn't know", () => {
+    expect(result).toMatchObject({ SAP: false, "Microsoft Dynamics 365": false, Salesforce: false, Jira: true });
+  });
+
+  it("finds qualifications, certifications, licences and languages", () => {
+    expect(result).toMatchObject({
+      "BSc in Computer Science": false,
+      "AWS Certified Developer certification": false,
+      "driver's licence": true,
+      "own transport": false,
+      Afrikaans: false,
+    });
+  });
+
+  it("marks years of experience for a manual check", () => {
+    expect(result["3+ years of software development experience"]).toBeNull();
+  });
+
+  it("skips known skills, headings and ordinary words", () => {
+    for (const noise of ["React", "TypeScript", "Requirements", "Valid", "Finance", "About"]) {
+      expect(result).not.toHaveProperty(noise);
+    }
   });
 });
