@@ -136,4 +136,12 @@ Nice to have:
       expect(result).not.toHaveProperty(noise);
     }
   });
+
+  it("doesn't mistake bullet-starting verbs for product names", () => {
+    const job = "Responsibilities\n- Write automated tests\n- Deploy to AWS using Docker\nRequirements\n- Salesforce administration";
+    const names = extractOtherRequirements(job, "").map((r) => r.requirement);
+    expect(names).not.toContain("Write");
+    expect(names).not.toContain("Deploy");
+    expect(names).toContain("Salesforce");
+  });
 });

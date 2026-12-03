@@ -110,6 +110,16 @@ const COMMON_WORDS = new Set(
   ).split(" "),
 );
 
+/** Verbs that commonly start a responsibilities bullet. */
+const BULLET_VERBS = new Set(
+  (
+    "write deploy build design develop maintain create manage lead implement collaborate ensure participate take " +
+    "provide assist troubleshoot test review own drive deliver monitor analyse analyze document communicate mentor " +
+    "optimise optimize integrate configure perform conduct prepare coordinate help apply attend identify improve " +
+    "report research support debug refactor migrate automate plan contribute engage liaise oversee set handle"
+  ).split(" "),
+);
+
 const PATTERNS: { re: RegExp; check: "text" | "manual" }[] = [
   { re: /\b\d+\s*\+?\s*(?:-\s*\d+\s*)?years?(?:'|’)?\s+(?:of\s+)?(?:\w+\s+){0,3}experience\b/gi, check: "manual" },
   { re: /\bdriver(?:'|’)?s\s+licen[cs]e\b/gi, check: "text" },
@@ -187,7 +197,10 @@ export function extractOtherRequirements(job: string, cv: string, limit = 15): O
     words.forEach((w, i) => {
       const clean = w.replace(/^[("']+|[)"',;:.!?]+$/g, "");
       const looksNamed =
-        /^[A-Z][a-zA-Z0-9+#.-]*$/.test(clean) && !(i === 0 && /^[A-Z][a-z]+$/.test(clean) && COMMON_WORDS.has(clean.toLowerCase()));
+        /^[A-Z][a-zA-Z0-9+#.-]*$/.test(clean) &&
+        !(i === 0 && /^[A-Z][a-z]+$/.test(clean) && COMMON_WORDS.has(clean.toLowerCase())) &&
+        // Bullets often start with a verb ("Write tests", "Deploy to AWS"); that's not a product name.
+        !(i === 0 && BULLET_VERBS.has(clean.toLowerCase()));
       const isAcronym = /^[A-Z0-9][A-Z0-9+#&./-]{1,9}$/.test(clean) && /[A-Z]/.test(clean);
       const isVersion = group.length > 0 && /^\d{2,4}$/.test(clean);
       if ((looksNamed && !(i === 0 && !isAcronym && COMMON_WORDS.has(clean.toLowerCase()))) || isAcronym || isVersion) {
